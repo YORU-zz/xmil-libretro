@@ -80,7 +80,7 @@ typedef struct {
 	UINT8	padding;
 	UINT16	skipline;
 	RGB32	text[16];
-#if defined(SUPPORT_TURBOZ)
+#if defined(SUPPORT_TURBOZ) || defined(SUPPORT_ANALOGPAL)
 	RGB32	grph[2][16];
 	RGB32	grph64[2][64];
 #endif
@@ -89,7 +89,7 @@ typedef struct {
 static	PALS	pals;
 
 
-#if !defined(SUPPORT_TURBOZ)
+#if !defined(SUPPORT_TURBOZ) && !defined(SUPPORT_ANALOGPAL)
 static void pal_settext(REG8 num) {
 
 	RGB32	rgb;
@@ -188,6 +188,7 @@ void pal_setgrph(REG8 bank, REG8 num) {
 	crtc.e.palandply = 1;
 }
 
+#if defined(SUPPORT_TURBOZ)
 void pal_setgrph4096(UINT num) {
 
 	UINT	grphpal;
@@ -223,6 +224,7 @@ void pal_setgrph4096(UINT num) {
 	crtc.e.palandply = 1;
 }
 #endif
+#endif
 
 extern int allow_scanlines;
 
@@ -242,7 +244,7 @@ void pal_update1(const UINT8 *rgbp) {
 		skip8 = 8;
 	}
 	for (i=0, bit=1; i<8; i++, bit<<=1) {
-#if defined(SUPPORT_TURBOZ)
+#if defined(SUPPORT_TURBOZ) || defined(SUPPORT_ANALOGPAL)
 		if (!(crtc.s.EXTPALMODE & 0x80)) {
 #endif
 			c = 0;
@@ -255,13 +257,13 @@ void pal_update1(const UINT8 *rgbp) {
 			if (rgbp[CRTC_PALG] & bit) {
 				c += 4;
 			}
-#if defined(SUPPORT_TURBOZ)
+#if defined(SUPPORT_TURBOZ) || defined(SUPPORT_ANALOGPAL)
 		}
 		else {
 			c = i;
 		}
 #endif
-#if !defined(SUPPORT_TURBOZ)
+#if !defined(SUPPORT_TURBOZ) && !defined(SUPPORT_ANALOGPAL)
 		xmil_pal32[i].d = pals.text[c].d;
 		xmil_pal32[i+64].d = pals.text[c + skip8].d;
 #else
@@ -386,8 +388,10 @@ void pal_eventclear(void) {
 void pal_reset(void) {
 
 	REG8	i;
-#if defined(SUPPORT_TURBOZ)
+#if defined(SUPPORT_TURBOZ) || defined(SUPPORT_ANALOGPAL)
 	REG8	j;
+#endif
+#if defined(SUPPORT_TURBOZ)
 	UINT	k;
 #endif
 
@@ -396,12 +400,14 @@ void pal_reset(void) {
 	for (i=0; i<8; i++) {
 		pal_settext(i);
 	}
-#if defined(SUPPORT_TURBOZ)
+#if defined(SUPPORT_TURBOZ) || defined(SUPPORT_ANALOGPAL)
 	for (i=0; i<2; i++) {
 		for (j=0; j<64; j++) {
 			pal_setgrph(i, j);
 		}
 	}
+#endif
+#if defined(SUPPORT_TURBOZ)
 	for (k=0; k<4096; k++) {
 		pal_setgrph4096(k);
 	}

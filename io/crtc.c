@@ -16,7 +16,7 @@ static const UINT8 defreg[18] = {
 				0x00, 0x00, 0x00, 0x00,
 				0x00, 0x00};
 
-#if defined(SUPPORT_TURBOZ)
+#if defined(SUPPORT_TURBOZ) || defined(SUPPORT_ANALOGPAL)
 static const UINT8 defpaltext[8] = {
 				0x00, 0x03, 0x0c, 0x0f, 0x30, 0x33, 0x3c, 0x3f};
 
@@ -78,6 +78,18 @@ static void crtc_dispupdate(void) {
 #if !defined(SUPPORT_TURBOZ)
 	crtc.e.updatemask = (crtc.s.SCRN_BITS & SCRN_TEXTYx2)?0x3ff:0x7ff;
 	crtc.e.dispmode = dispmode;
+#if defined(SUPPORT_ANALOGPAL)
+	/* Analog palette board: track the palette bank the
+	   renderer reads. Mirrors the turboZ selection for the
+	   standard screen modes; the 64-colour modes that would
+	   select PAL_4096 are not part of this device. */
+	crtc.e.pal_bank = PAL_NORMAL;
+	crtc.e.pal_disp = PAL_NORMAL;
+	if ((crtc.s.SCRN_BITS & SCRN_24KHZ) && (!crtc.s.width40)) {
+		crtc.e.pal_bank = PAL_HIGHRESO;
+		crtc.e.pal_disp = PAL_HIGHRESO;
+	}
+#endif
 #else
 	pal_bank = PAL_NORMAL;
 	pal_disp = PAL_NORMAL;
@@ -342,12 +354,12 @@ void IOOUTCALL ply_o(UINT port, REG8 value) {
 void IOOUTCALL palette_o(UINT port, REG8 value) {
 
 	UINT	num;
-#if defined(SUPPORT_TURBOZ)
+#if defined(SUPPORT_TURBOZ) || defined(SUPPORT_ANALOGPAL)
 	REG8	sft;
 	UINT	pal;
 #endif
 
-#if defined(SUPPORT_TURBOZ)
+#if defined(SUPPORT_TURBOZ) || defined(SUPPORT_ANALOGPAL)
 	crtc.s.lastpal = (value & 0xf0);
 	if (!(crtc.s.EXTPALMODE & 0x80)) {
 #endif
@@ -404,6 +416,29 @@ void IOOUTCALL palette_o(UINT port, REG8 value) {
 		}
 	}
 #endif
+#if defined(SUPPORT_ANALOGPAL) && !defined(SUPPORT_TURBOZ)
+	}
+	else {
+		/* Analog palette write (turboZ decode, 64-entry
+		   palette RAM). The plain X1 screen modes never set
+		   SCRN64_ENABLE, so the entry index always replicates
+		   into the abcabc position, as in the turboZ path.
+		   The 4096-colour direct modes are not implemented
+		   by this device. */
+		if ((crtc.s.EXTGRPHPAL & 0x88) != 0x80) {
+			return;
+		}
+		sft = (port >> (8 - 2)) & (3 << 2);
+		num = ((port & 0x80) >> 5) | ((port & 0x08) >> 2) |
+						((value & 0x80) >> 7);
+		num |= (num << 3);
+		pal = crtc.p.grph[crtc.e.pal_bank][num];
+		pal &= ~((0x0f) << sft);
+		pal |= (value & 0x0f) << sft;
+		crtc.p.grph[crtc.e.pal_bank][num] = pal;
+		pal_setgrph(crtc.e.pal_bank, (REG8)num);
+	}
+#endif
 }
 
 void IOOUTCALL blackctrl_o(UINT port, REG8 value) {
@@ -433,7 +468,7 @@ REG8 IOINPCALL blackctrl_i(UINT port) {
 
 /* turboZ */
 
-#if defined(SUPPORT_TURBOZ)
+#if defined(SUPPORT_TURBOZ) || defined(SUPPORT_ANALOGPAL)
 REG8 IOINPCALL ply_i(UINT port) {
 
 	(void)port;
@@ -447,6 +482,7 @@ REG8 IOINPCALL palette_i(UINT port) {
 	REG8	sft;
 
 	if ((crtc.s.EXTPALMODE & 0x80) && ((crtc.s.EXTGRPHPAL & 0x88) == 0x88)) {
+#if defined(SUPPORT_TURBOZ)
 		if (crtc.e.pal_bank & PAL_4096) {				/* use 4096palettes */
 			num = ((port & 0xff) << 4) + (crtc.s.lastpal >> 4);
 			if (!(crtc.e.pal_bank & PAL_4096FULL)) {
@@ -458,6 +494,7 @@ REG8 IOINPCALL palette_i(UINT port) {
 			pal = crtc.p.grph4096[num];
 		}
 		else {
+#endif
 			num = ((port & 0x80) >> 5) | ((port & 0x08) >> 2) |
 											((crtc.s.lastpal & 0x80) >> 7);
 			if (crtc.e.dispmode & SCRN64_ENABLE) {
@@ -468,7 +505,9 @@ REG8 IOINPCALL palette_i(UINT port) {
 				num |= (num << 3);
 			}
 			pal = crtc.p.grph[crtc.e.pal_bank][num];
+#if defined(SUPPORT_TURBOZ)
 		}
+#endif
 		sft = (port >> (8 - 2)) & (3 << 2);
 		return((REG8)(crtc.s.lastpal + ((pal >> sft) & 0xf)));
 	}
@@ -563,7 +602,7 @@ void crtc_setwidth(REG8 width40) {
 
 /* init/reset */
 
-#if defined(SUPPORT_TURBOZ)
+#if defined(SUPPORT_TURBOZ) || defined(SUPPORT_ANALOGPAL)
 static void resetpal(void) {
 
 	CopyMemory(crtc.p.text, defpaltext, sizeof(defpaltext));
@@ -595,6 +634,13 @@ void crtc_reset(void) {
 		resetpal();
 	}
 #endif
+#if defined(SUPPORT_ANALOGPAL)
+	/* The board is an expansion device for the plain X1:
+	   its palette RAM always powers up with the default
+	   palette (which resolves to the conventional colours),
+	   whatever ROM type the core is configured for. */
+	resetpal();
+#endif
 #if 0
 	/* IPL‚ªŸŽè‚ÉØ‚è‘Ö‚¦‚é”¤‚Å‚ ‚é */
 	if ((pccore.ROM_TYPE >= 2) && (!(pccore.DIP_SW & 1))) {
@@ -615,3 +661,20 @@ void crtc_forcesetwidth(REG8 width) {
 	crtc.e.scrnallflash = 1;
 }
 
+
+#if defined(SUPPORT_ANALOGPAL)
+/* The analog palette board is an optional device, present
+   only when the XMIL_ANALOG_PALETTE environment variable is
+   set (the same convention as XMIL_SERIAL for the RS-232C
+   board). When absent, none of the board's registers are
+   routed and the palette path behaves exactly as before. */
+int analogpal_enabled(void) {
+
+	static int enabled = -1;
+
+	if (enabled < 0) {
+		enabled = (getenv("XMIL_ANALOG_PALETTE") != NULL)?1:0;
+	}
+	return(enabled);
+}
+#endif

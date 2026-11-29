@@ -1,17 +1,26 @@
 
 #define	SUPPORT_PALEVENT		1024
 
-#if !defined(SUPPORT_TURBOZ)
-enum {
-	XMILPAL_USE		= 64 + 64,
-	XMILPAL_MAX		= XMILPAL_USE
-};
-#else
+#if defined(SUPPORT_TURBOZ)
 enum {
 	XMILPAL_USE		= 64 + 64 + 8,
 	XMILPAL_4096G	= 192,
 	XMILPAL_4096T	= XMILPAL_4096G + 4096,
 	XMILPAL_MAX		= XMILPAL_4096T + 8
+};
+#elif defined(SUPPORT_ANALOGPAL)
+/* No 4096-colour direct modes: only the text-palette shadow
+   slots (XMILPAL_4096T, written by pal_settext) are needed
+   beyond the standard 64 + 64 entries. */
+enum {
+	XMILPAL_USE		= 64 + 64,
+	XMILPAL_4096T	= XMILPAL_USE,
+	XMILPAL_MAX		= XMILPAL_4096T + 8
+};
+#else
+enum {
+	XMILPAL_USE		= 64 + 64,
+	XMILPAL_MAX		= XMILPAL_USE
 };
 #endif
 
@@ -47,10 +56,12 @@ extern	PALEVENT	palevent;
 
 void pal_makegrad(RGB32 *pal, int pals, UINT32 bg, UINT32 fg);
 
-#if defined(SUPPORT_TURBOZ)
+#if defined(SUPPORT_TURBOZ) || defined(SUPPORT_ANALOGPAL)
 void pal_settext(REG8 num);							// textpalette1
 void pal_setgrph(REG8 bank, REG8 num);				// grphpalette1
+#if defined(SUPPORT_TURBOZ)
 void pal_setgrph4096(UINT num);						// grphpal4096
+#endif
 #endif
 
 void pal_update1(const UINT8 *rgbp);

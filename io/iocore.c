@@ -137,6 +137,61 @@ static REG8 IOINPCALL port1fxx_i(UINT port) {
 
 /* ---- */
 
+#if defined(SUPPORT_ANALOGPAL)
+/* Analog palette board: page 0x1f wrapper. The board's
+   registers (0x1fb0 / 0x1fb9-0x1fbf / 0x1fc0 / 0x1fc5)
+   are decoded here; every other 0x1fxx access is passed
+   to the handler that was installed before (port1fxx for
+   ROM_TYPE >= 2, the dummy handler otherwise), so the
+   DMAC / SIO / CTC decoding is untouched. */
+static IOINP analogpal_1f_prev_i;
+static IOOUT analogpal_1f_prev_o;
+
+static void IOOUTCALL analogpal_1f_o(UINT port, REG8 dat) {
+
+	REG8	lsb;
+
+	lsb = (UINT8)port;
+	if (lsb == 0xb0) {
+		extpal_o(port, dat);
+		return;
+	}
+	if (lsb == 0xc0) {
+		exttextdisp_o(port, dat);
+		return;
+	}
+	if (lsb == 0xc5) {
+		extgrphpal_o(port, dat);
+		return;
+	}
+	if ((lsb >= 0xb9) && (lsb < 0xc0)) {
+		exttextpal_o(port, dat);
+		return;
+	}
+	(*analogpal_1f_prev_o)(port, dat);
+}
+
+static REG8 IOINPCALL analogpal_1f_i(UINT port) {
+
+	REG8	lsb;
+
+	lsb = (UINT8)port;
+	if (lsb == 0xb0) {
+		return(extpal_i(port));
+	}
+	if (lsb == 0xc0) {
+		return(exttextdisp_i(port));
+	}
+	if (lsb == 0xc5) {
+		return(extgrphpal_i(port));
+	}
+	if ((lsb >= 0xb9) && (lsb < 0xc0)) {
+		return(exttextpal_i(port));
+	}
+	return((*analogpal_1f_prev_i)(port));
+}
+#endif
+
 static const IOINP definp[0x20] = {
 			dummy_inp,			dummy_inp,
 			dummy_inp,			dummy_inp,
@@ -231,6 +286,23 @@ void iocore_reset(void) {
 	iocore.f.outfn[0x0c] = usart_o;
 #if defined(SUPPORT_TURBOZ)
 	if (pccore.ROM_TYPE >= 3) {
+		iocore.f.inpfn[0x10] = palette_i;
+		iocore.f.inpfn[0x11] = palette_i;
+		iocore.f.inpfn[0x12] = palette_i;
+		iocore.f.inpfn[0x13] = ply_i;
+	}
+#endif
+#if defined(SUPPORT_ANALOGPAL)
+	/* Analog palette board (turboZ-spec, optional device):
+	   installed only when XMIL_ANALOG_PALETTE is set. The
+	   palette data ports (pages 0x10-0x12) gain their input
+	   side, the priority port (page 0x13) gains ply_i, and
+	   page 0x1f is wrapped for the control registers. */
+	if (analogpal_enabled()) {
+		analogpal_1f_prev_i = iocore.f.inpfn[0x1f];
+		analogpal_1f_prev_o = iocore.f.outfn[0x1f];
+		iocore.f.inpfn[0x1f] = analogpal_1f_i;
+		iocore.f.outfn[0x1f] = analogpal_1f_o;
 		iocore.f.inpfn[0x10] = palette_i;
 		iocore.f.inpfn[0x11] = palette_i;
 		iocore.f.inpfn[0x12] = palette_i;

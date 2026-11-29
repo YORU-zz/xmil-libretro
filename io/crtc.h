@@ -131,7 +131,7 @@ typedef struct {
 	UINT8	padding;
 	UINT8	rgbp[6];
 	UINT8	reg[CRTCREG_MAX];
-#if defined(SUPPORT_TURBOZ)
+#if defined(SUPPORT_TURBOZ) || defined(SUPPORT_ANALOGPAL)
 	UINT8	EXTPALMODE;
 	UINT8	EXTGRPHPAL;
 	UINT8	ZPRY;
@@ -159,7 +159,7 @@ typedef struct {
 	UINT8	existblink;							/* blinkflag */
 	UINT8	blinktime;
 
-#if defined(SUPPORT_TURBOZ)
+#if defined(SUPPORT_TURBOZ) || defined(SUPPORT_ANALOGPAL)
 	UINT8	pal_bank;
 	UINT8	pal_disp;
 	UINT8	pal_padding[2];
@@ -173,18 +173,20 @@ typedef struct {
 	UINT	pos;
 } CRTCEXT;
 
-#if defined(SUPPORT_TURBOZ)
+#if defined(SUPPORT_TURBOZ) || defined(SUPPORT_ANALOGPAL)
 typedef struct {
 	UINT8	text[8];
 	UINT16	grph[2][64];
+#if defined(SUPPORT_TURBOZ)
 	UINT16	grph4096[4096];
+#endif
 } CRTCPAL;
 #endif
 
 typedef struct {
 	CRTCEXT		e;
 	CRTCSTAT	s;
-#if defined(SUPPORT_TURBOZ)
+#if defined(SUPPORT_TURBOZ) || defined(SUPPORT_ANALOGPAL)
 	CRTCPAL		p;
 #endif
 } CRTC;
@@ -207,7 +209,7 @@ void IOOUTCALL blackctrl_o(UINT port, REG8 value);
 REG8 IOINPCALL blackctrl_i(UINT port);
 
 
-#if defined(SUPPORT_TURBOZ)
+#if defined(SUPPORT_TURBOZ) || defined(SUPPORT_ANALOGPAL)
 REG8 IOINPCALL ply_i(UINT port);
 REG8 IOINPCALL palette_i(UINT port);
 
@@ -228,6 +230,9 @@ void crtc_initialize(void);
 #define	crtc_initialize()
 #endif
 void crtc_reset(void);
+#if defined(SUPPORT_ANALOGPAL)
+int analogpal_enabled(void);
+#endif
 void crtc_forcesetwidth(REG8 width);
 
 #ifdef __cplusplus

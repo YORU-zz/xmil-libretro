@@ -115,4 +115,9 @@ long GetTicks();
 
 #define	SUPPORT_OPM
 
+/* Analog palette board (X1turboZ-spec, optional device;
+   enabled at runtime by the XMIL_ANALOG_PALETTE env var).
+   TapeOS project patch; see io/crtc.c. */
+#define	SUPPORT_ANALOGPAL
+
 #define	SCREEN_BPP		16
