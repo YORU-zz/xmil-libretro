@@ -111,3 +111,11 @@ Know bugs:
 
 - Opening disk from gui not working for now (endless loop & freeze)
 
+
+## ビルド済みコア（モバイル用）
+
+Android 用（arm64-v8a／armeabi-v7a）のビルド済みコアを `binaries/` に
+同梱しています。iOS 用（arm64）は GitHub Actions でビルドし、同じ場所と
+Releases に置きます。使い方の詳細は `binaries/README.md` を参照して
+ください。スマホ＋RetroArch＋Bluetooth キーボードで、そのまま
+モバイル X1 として使えます。

@@ -1,0 +1,19 @@
+name: Build iOS core
+on:
+  workflow_dispatch:
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Clean stray object files
+        run: find . -name '*.o' -delete
+      - name: Build iOS arm64 core
+        working-directory: libretro
+        run: make -f Makefile.libretro platform=ios-arm64 -j"$(sysctl -n hw.ncpu)"
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: x1_libretro_ios
+          path: libretro/*_libretro_ios.dylib
+          if-no-files-found: error
