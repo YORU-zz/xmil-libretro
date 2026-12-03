@@ -132,6 +132,7 @@ void retro_set_environment(retro_environment_t cb)
       { "X1_BTN_RAPID", "Joy Rapid; OFF|ON" },
       { "X1_AUDIO_RATE", "Audio sampling rate; 44100|22050|11025"},
       {	"X1_SEEKSND", "Seek Sound; OFF|ON" },
+      {	"X1_TAPESND", "Tape Sound; ON|OFF" },
       {	"X1_SCANLINES", "Scanlines in low-res; OFF|ON" },
       { "X1_KEY_MODE", "Key mode; Keyboard|JoyKey-1|JoyKey-2|Mouse-Key" },
       { "X1_FMBOARD", "FM Board; ON|OFF"
@@ -239,6 +240,7 @@ static void update_variables(void)
    xmilcfg.BTN_MODE = get_booleanvar("X1_BTN_MODE", "ON");
    xmilcfg.BTN_RAPID = get_booleanvar("X1_BTN_RAPID", "ON");
    xmilcfg.MOTOR = get_booleanvar("X1_SEEKSND", "ON");
+   xmilcfg.TAPESND = get_booleanvar("X1_TAPESND", "ON");
    allow_scanlines = get_booleanvar("X1_SCANLINES", "ON");
 
    int keymode = 0;

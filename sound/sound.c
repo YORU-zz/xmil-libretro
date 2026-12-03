@@ -15,7 +15,7 @@
 	SOUNDCFG	soundcfg;
 
 
-#define	STREAM_CBMAX	4
+#define	STREAM_CBMAX	6
 
 typedef struct {
 	void	*hdl;

@@ -1,6 +1,7 @@
 #include	"compiler.h"
 #include	"pccore.h"
 #include	"iocore.h"
+#include	"sound.h"
 #include	"z80core.h"
 #include	<stdio.h>
 #include	<stdlib.h>
@@ -359,6 +360,9 @@ static void cmt_tape_load(void) {
 	free(packed);
 }
 
+/* tape-sound monitor (defined near the end of this file) */
+static void cmtmon_push(UINT32 clk, UINT8 level);
+
 REG8 cmt_read(void) {
 
 	UINT32 now;
@@ -387,6 +391,7 @@ REG8 cmt_read(void) {
 					? cmt_lo1_us : cmt_lo0_us);
 		}
 		if (cmt_phase < dur) {
+			cmtmon_push(now, cmt_high ? 1 : 0);
 			return(cmt_high ? 0x02 : 0x00);
 		}
 		cmt_phase -= dur;
@@ -399,6 +404,7 @@ REG8 cmt_read(void) {
 		}
 	}
 	cmt_playing = FALSE;
+	cmtmon_push(now, 0);
 	return(0);
 }
 
@@ -636,6 +642,7 @@ void cmt_write(REG8 dat) {
 	if (!cmt_rec) {
 		return;
 	}
+	cmtmon_push((UINT32)CPU_CLOCKCOUNT, cmt_wline);
 	cur = (cmt_rec_n > 0) ? cmt_rec_l[cmt_rec_n - 1]
 						  : cmt_rec_level0;
 	if (cmt_wline == cur) {
@@ -683,6 +690,7 @@ void cmt_ctrl(REG8 cmd) {
 				cmt_rec = FALSE;
 				cmt_rec_flush();
 			}
+			cmtmon_push((UINT32)CPU_CLOCKCOUNT, 0);
 			cmt_rec_chain = FALSE;
 			cmt_pos = 0;
 			iocore.s.ppib &= ~0x01;
@@ -698,6 +706,7 @@ void cmt_ctrl(REG8 cmd) {
 			else {
 				cmt_rec_chain = FALSE;
 			}
+			cmtmon_push((UINT32)CPU_CLOCKCOUNT, 0);
 			iocore.s.ppib &= ~0x01;
 			break;
 
@@ -706,6 +715,7 @@ void cmt_ctrl(REG8 cmd) {
 				cmt_rec = FALSE;
 				cmt_rec_flush();
 			}
+			cmtmon_push((UINT32)CPU_CLOCKCOUNT, 0);
 			cmt_rec_chain = FALSE;
 			if (cmt_bits != NULL) {
 				cmt_playing = TRUE;
@@ -718,12 +728,14 @@ void cmt_ctrl(REG8 cmd) {
 		case 0x03:				/* FF */
 		case 0x05:				/* APSS_FF */
 			cmt_playing = FALSE;
+			cmtmon_push((UINT32)CPU_CLOCKCOUNT, 0);
 			cmt_rec_chain = FALSE;
 			break;
 
 		case 0x04:				/* REW */
 		case 0x06:				/* APSS_REW */
 			cmt_playing = FALSE;
+			cmtmon_push((UINT32)CPU_CLOCKCOUNT, 0);
 			cmt_rec_chain = FALSE;
 			cmt_pos = 0;
 			break;
@@ -736,10 +748,12 @@ void cmt_ctrl(REG8 cmd) {
 			cmt_rec_chain = FALSE;
 			cmt_rec_level0 = cmt_wline;
 			cmt_rec_lastclk = (UINT32)CPU_CLOCKCOUNT;
+			cmtmon_push(cmt_rec_lastclk, cmt_rec_level0);
 			break;
 
 		default:
 			cmt_playing = FALSE;
+			cmtmon_push((UINT32)CPU_CLOCKCOUNT, 0);
 			break;
 	}
 	cmt.cmd = (UINT8)cmd;
@@ -773,6 +787,141 @@ REG8 cmt_test(void) {
 #endif
 
 
+/* ==== TapeOS tape-sound patch: CMT line monitor ====
+ *
+ * Until now the tape signal existed in this core only as
+ * data: the player fed bits into PPI port B bit1 and the
+ * recorder captured port C bit0 transitions into a file.
+ * Nothing reached the speakers, so saving or loading a
+ * tape was silent -- while on real hardware that same
+ * line is what a data recorder's monitor speaker turns
+ * into the familiar "pi-gaa" tape sound.
+ *
+ * This monitor only OBSERVES the two data paths: every
+ * level cmt_read() returns while PLAYing and every level
+ * cmt_write() sees while RECording is pushed into a ring
+ * buffer timestamped by CPU clock, and a sound stream
+ * callback (registered in cmt_reset, like the PSG/OPM
+ * chips) renders the line as a bipolar square wave mixed
+ * into the audio stream.  Neither the player's timing
+ * nor the recorder's decoding is touched, so the data
+ * behaviour is the same whether the monitor is on or
+ * off.  The core option X1_TAPESND (xmilcfg.TAPESND,
+ * default ON) mutes it.
+ */
+
+#if !defined(DISABLE_SOUND)
+
+#define	CMTMON_RING	8192	/* transitions (seconds of signal) */
+#define	CMTMON_AMP	8192	/* square wave amplitude */
+
+static UINT32 cmtmon_t[CMTMON_RING];	/* clock of the transition */
+static UINT8 cmtmon_l[CMTMON_RING];	/* line level after it */
+static UINT cmtmon_head = 0;		/* next write slot */
+static UINT cmtmon_tail = 0;		/* next read slot */
+static UINT8 cmtmon_last = 0;		/* last level pushed */
+static UINT8 cmtmon_cur = 0;		/* level being rendered */
+static BOOL cmtmon_active = FALSE;	/* render clock running */
+static UINT32 cmtmon_clk = 0;		/* clock of the next sample */
+static UINT32 cmtmon_frac = 0;		/* fractional clocks/sample */
+
+static void cmtmon_push(UINT32 clk, UINT8 level) {
+
+	UINT next;
+
+	if (!xmilcfg.TAPESND) {
+		return;
+	}
+	level = level ? 1 : 0;
+	if (level == cmtmon_last) {
+		return;
+	}
+	cmtmon_t[cmtmon_head] = clk;
+	cmtmon_l[cmtmon_head] = level;
+	cmtmon_last = level;
+	next = (cmtmon_head + 1) % CMTMON_RING;
+	if (next == cmtmon_tail) {
+		/* ring full: drop the oldest transition */
+		cmtmon_tail = (cmtmon_tail + 1) % CMTMON_RING;
+	}
+	cmtmon_head = next;
+}
+
+static void cmtmon_getpcm(void *hdl, SINT32 *pcm, UINT count) {
+
+	UINT i;
+	UINT rate;
+	UINT32 per;
+	UINT lastidx;
+
+	(void)hdl;
+	if (!xmilcfg.TAPESND) {
+		cmtmon_tail = cmtmon_head;
+		cmtmon_active = FALSE;
+		return;
+	}
+	if (cmtmon_tail == cmtmon_head) {
+		cmtmon_active = FALSE;
+		return;
+	}
+	if (!cmtmon_active) {
+		cmtmon_clk = cmtmon_t[cmtmon_tail];
+		cmtmon_frac = 0;
+		cmtmon_cur = 0;
+		cmtmon_active = TRUE;
+	}
+	/* If the render clock fell far behind the newest
+	   transition (the emulation was paused, a state was
+	   loaded, ...), drop the stale backlog and resync
+	   to the newest transition instead of fast-forwarding
+	   through seconds of old signal. */
+	lastidx = (cmtmon_head + CMTMON_RING - 1) % CMTMON_RING;
+	if ((SINT32)(cmtmon_t[lastidx] - cmtmon_clk) >
+			(SINT32)cmt_us2clk(500000)) {
+		cmtmon_tail = lastidx;
+		cmtmon_clk = cmtmon_t[lastidx];
+		cmtmon_cur = 0;
+	}
+	rate = soundcfg.rate;
+	if (rate == 0) {
+		rate = 44100;
+	}
+	/* clocks per sample, 16.16 fixed point */
+	per = (cmt_us2clk(1000000) / rate) << 16;
+	per += ((cmt_us2clk(1000000) % rate) << 16) / rate;
+	for (i = 0; i < count; i++) {
+		while ((cmtmon_tail != cmtmon_head) &&
+				((SINT32)(cmtmon_t[cmtmon_tail] -
+						cmtmon_clk) <= 0)) {
+			cmtmon_cur = cmtmon_l[cmtmon_tail];
+			cmtmon_tail =
+				(cmtmon_tail + 1) % CMTMON_RING;
+		}
+		if (cmtmon_cur) {
+			pcm[(i * 2) + 0] += CMTMON_AMP;
+			pcm[(i * 2) + 1] += CMTMON_AMP;
+		}
+		else {
+			pcm[(i * 2) + 0] -= CMTMON_AMP;
+			pcm[(i * 2) + 1] -= CMTMON_AMP;
+		}
+		cmtmon_frac += per;
+		cmtmon_clk += cmtmon_frac >> 16;
+		cmtmon_frac &= 0xffff;
+	}
+}
+
+#else	/* defined(DISABLE_SOUND) */
+
+static void cmtmon_push(UINT32 clk, UINT8 level) {
+
+	(void)clk;
+	(void)level;
+}
+
+#endif	/* !defined(DISABLE_SOUND) */
+
+
 /* reset */
 
 void cmt_reset(void) {
@@ -784,5 +933,13 @@ void cmt_reset(void) {
 	cmt_rec_n = 0;
 	cmt_speed_init();
 	cmt_tape_load();
+#if !defined(DISABLE_SOUND)
+	cmtmon_head = 0;
+	cmtmon_tail = 0;
+	cmtmon_last = 0;
+	cmtmon_cur = 0;
+	cmtmon_active = FALSE;
+	sound_streamregist(NULL, (SOUNDCB)cmtmon_getpcm);
+#endif
 }
 

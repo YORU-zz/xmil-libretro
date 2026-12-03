@@ -20,6 +20,7 @@ typedef struct {
 	UINT8	vol_ssg;
 	UINT8	MOTOR;
 	UINT8	MOTORVOL;
+	UINT8	TAPESND;
 #endif
 #if defined(SUPPORT_TURBOZ) || defined(SUPPORT_OPM)
 	UINT8	SOUND_SW;

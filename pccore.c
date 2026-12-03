@@ -44,7 +44,7 @@ const OEMCHAR xmilversion[] = OEMTEXT(XMILVER_CORE);
 #if defined(SUPPORT_TURBOZ) || defined(SUPPORT_OPM)
 							64,
 #endif
-							64, 0, 80,
+							64, 0, 80, 1,
 #endif
 #if defined(SUPPORT_TURBOZ) || defined(SUPPORT_OPM)
 							0,
