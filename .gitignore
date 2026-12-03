@@ -3,3 +3,6 @@
 *.dylib
 *.so
 *.dll
+# ビルド済みコアの配布フォルダは例外として追跡する
+!binaries/**/*.so
+!binaries/**/*.dylib
