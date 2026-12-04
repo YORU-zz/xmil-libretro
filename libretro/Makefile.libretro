@@ -38,7 +38,14 @@ ifeq ($(platform), win)
 	INCLUDES += -I Windows
 endif
 
-TARGET_NAME := x1
+# Variant builds: set CORE_NAME to tell several builds of this core apart
+# in RetroArch, e.g.  make -f Makefile.libretro CORE_NAME=x1_tape
+# It changes the output file name ($(CORE_NAME)_libretro.so), the
+# library_name reported to RetroArch, and generates a matching .info
+# file next to the template x1_libretro.info. No spaces in CORE_NAME.
+# Default (unset) is the stock "x1" build, unchanged.
+CORE_NAME ?= x1
+TARGET_NAME ?= $(CORE_NAME)
 CORE_DIR := .
 
 ifneq (,$(filter $(platform), unix unix-armv7-hardfloat-neon))
@@ -297,7 +304,17 @@ include $(CORE_DIR)/Makefile.common
 
 OBJECTS := $(SOURCES_CXX:.cpp=.o) $(SOURCES_C:.c=.o) $(SOURCES_S:.s=.o)
 
+CFLAGS += -DXMIL_CORE_NAME='"$(CORE_NAME)"'
+CXXFLAGS += -DXMIL_CORE_NAME='"$(CORE_NAME)"'
+
 all: $(TARGET)
+
+ifneq ($(CORE_NAME),x1)
+all: $(XMIL_PATH)/$(TARGET_NAME)_libretro.info
+endif
+
+$(XMIL_PATH)/$(TARGET_NAME)_libretro.info: $(XMIL_PATH)/x1_libretro.info
+	sed -e 's/^corename = .*/corename = "$(TARGET_NAME)"/' -e 's/^display_name = "\(.*\)"/display_name = "\1 ($(CORE_NAME))"/' $< > $@
 
 ifeq ($(DEBUG), 0)
    FLAGS += -O3 -ffast-math -fomit-frame-pointer

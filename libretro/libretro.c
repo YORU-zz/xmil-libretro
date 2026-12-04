@@ -358,10 +358,17 @@ static void keyboard_cb(bool down, unsigned keycode, uint32_t character, uint16_
 
 //static struct retro_system_av_info g_av_info;
 
+/* Core name reported to RetroArch. Override at build time with
+ * CORE_NAME (see Makefile.libretro / jni/Android.mk) so that several
+ * builds of this core can be told apart in the frontend. */
+#ifndef XMIL_CORE_NAME
+#define XMIL_CORE_NAME "x1"
+#endif
+
 void retro_get_system_info(struct retro_system_info *info)
 {
    memset(info, 0, sizeof(*info));
-   info->library_name = "x1";
+   info->library_name = XMIL_CORE_NAME;
    info->library_version = "0.60";
    info->need_fullpath = true;
    info->valid_extensions = "dx1|zip|2d|2hd|tfd|d88|88d|hdm|xdf|dup|cmd";

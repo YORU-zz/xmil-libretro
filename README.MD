@@ -61,6 +61,16 @@ make -C libretro        # -> libretro/x1_libretro.so（Linux の場合）
 
 生成されたコアを RetroArch のコアディレクトリに配置してください。
 
+### 別名ビルド（複数のコアを RetroArch 上で区別する）
+
+ビルド時に `CORE_NAME` を指定すると、生成ファイル名・RetroArch へ申告するコア名（library_name）・対応する `.info` ファイルがその名前で生成され、複数のビルドを並べても区別できます（名前に空白は使えません）。未指定時は従来どおり `x1` です。
+
+```sh
+make -C libretro CORE_NAME=x1_tape   # -> libretro/x1_tape_libretro.so と x1_tape_libretro.info
+```
+
+Android（ndk-build）の場合も同じ変数です：`ndk-build CORE_NAME=x1_tape` とし、生成された `libretro.so` を `x1_tape_libretro_android.so` の名前で配置してください。なお ndk-build はフラグ変更だけでは再コンパイルしないため、名前を切り替えるときは `libretro.c` を touch するかクリーンビルドしてください。
+
 ## TapeOS の起動手順
 
 1. 上記のとおり本コアをビルドし、RetroArch から使えるようにします。
