@@ -47,6 +47,7 @@ static const struct TagSdlKey s_table[] =
 	{RETROK_k,			0x24},	{RETROK_l,			0x25},
 
 				{RETROK_SEMICOLON,	0x26},	{RETROK_COLON,		0x27},
+				{RETROK_QUOTE,		0x27},
 	{RETROK_RIGHTBRACKET,	0x28},	{RETROK_z,			0x29},
 	{RETROK_x,			0x2a},	{RETROK_c,			0x2b},
 	{RETROK_v,			0x2c},	{RETROK_b,			0x2d},
