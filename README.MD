@@ -23,7 +23,15 @@ libretro 版 X1 エミュレータコア**（xmil-libretro のフォーク）で
   （48000Hz、16 ビット、モノ）で書き出します。`.cmt` 経路は従来どおり残ります。
 - **EMM 1MB ＋ RAMDISK**（`io/memio.c`、`io/memio.h`、`io/iocore.c`）：24 ビット
   アドレスラッチ式 EMM のバックングストアを実装し、TapeOS の RAMDISK を載せました。
-- **キーボード対応の修正**（`libretro/sdlkbd.c`）。
+- **キーボード対応の修正**（`libretro/sdlkbd.c`、`keystat.tbl`）。いずれも
+  実機／上流の割り当てをそのまま使うと現代の JIS キーボードの慣行と食い違う
+  ため、使い勝手に寄せた**意図的な乖離**です。
+  - `RETROK_QUOTE` を X1 のコロンキー（0x27）へ割り当て、JIS キーボードで
+    「:」が打てるようにした（`libretro/sdlkbd.c`）。
+  - シフト段の「~」と「`」を入れ替えた（`keystat.tbl`、2026-12-10）。
+    上流の表では Shift+「^」が「`」、Shift+「@」が「~」になるが、現代 JIS の
+    慣行（Shift+「^」=「~」、Shift+「@」=「`」）に合わせて2バイトを
+    入れ替えた。実機 X1 の内蔵テーブル準拠ではない。
 - **RS-232C ボード**（`io/usart.c`／`io/usart.h`、iocore に登録）。i8251
   （USART）のレジスタモデルを I/O ページ 0x0C（0x0C00 = データ、
   0x0C01 = コントロール／ステータス）に実装しました。モード／コマンド
