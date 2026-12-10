@@ -24,11 +24,12 @@
 	          then auto-increment the 24-bit address
 	          (the IPL's read loop relies on the increment;
 	          writes behave symmetrically).
-	Backing store is 1MB; the address register is 24 bits
-	and wraps inside the store. Content is zeroed on reset
-	(volatile, like real RAM). */
+	Backing store is 16MB, the full span of the 24-bit
+	address register, which wraps at 0x1000000 back to 0.
+	Content is zeroed on reset (volatile, like real RAM).
+	(1MB until roadmap 176, 2026-12-10.) */
 
-	UINT8	emmmem[0x100000];
+	UINT8	emmmem[0x1000000];
 static	UINT32	emmaddr;
 
 void IOOUTCALL emm_o(UINT port, REG8 dat) {
@@ -44,7 +45,7 @@ void IOOUTCALL emm_o(UINT port, REG8 dat) {
 			emmaddr = (emmaddr & 0x00ffff) | ((UINT32)dat << 16);
 			break;
 		default:
-			emmmem[emmaddr & 0xfffff] = dat;
+			emmmem[emmaddr & 0xffffff] = dat;
 			emmaddr = (emmaddr + 1) & 0xffffff;
 			break;
 	}
@@ -65,7 +66,7 @@ REG8 IOINPCALL emm_i(UINT port) {
 			ret = (REG8)((emmaddr >> 16) & 0xff);
 			break;
 		default:
-			ret = emmmem[emmaddr & 0xfffff];
+			ret = emmmem[emmaddr & 0xffffff];
 			emmaddr = (emmaddr + 1) & 0xffffff;
 			break;
 	}
