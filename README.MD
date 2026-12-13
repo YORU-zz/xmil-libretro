@@ -21,7 +21,7 @@ libretro 版 X1 エミュレータコア**（xmil-libretro のフォーク）で
   しきい値でのデジタイズのみで、汚れた WAV の正規化はホスト側ツール
   `wavclean`（TapeOS リポジトリ側で配布）の担当です。録音は正規形式
   （48000Hz、16 ビット、モノ）で書き出します。`.cmt` 経路は従来どおり残ります。
-- **EMM 1MB ＋ RAMDISK**（`io/memio.c`、`io/memio.h`、`io/iocore.c`）：24 ビット
+- **EMM 16MB ＋ RAMDISK**（`io/memio.c`、`io/memio.h`、`io/iocore.c`）：24 ビット
   アドレスラッチ式 EMM のバックングストアを実装し、TapeOS の RAMDISK を載せました。
 - **キーボード対応の修正**（`libretro/sdlkbd.c`、`keystat.tbl`）。いずれも
   実機／上流の割り当てをそのまま使うと現代の JIS キーボードの慣行と食い違う
