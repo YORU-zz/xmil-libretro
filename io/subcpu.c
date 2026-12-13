@@ -107,7 +107,14 @@ BOOL ieitem_scpu(UINT id) {
 	}
 	else {
 		if (keydata == 0) {
-			return(FALSE);
+			/* TapeOS roadmap 145: Ctrl+F key reports code 0
+			 * with function+ctrl+keydown active in the
+			 * inverted flag byte; that is a real key event
+			 * (the debug-break trigger), not a repeat of
+			 * "no key", so do not suppress its interrupt. */
+			if ((key & 0xc1) != 0) {
+				return(FALSE);
+			}
 		}
 		key = key & (~0x20);			/* rep */
 		subcpu.s.keycountrep = 48;		/* 0.1sec */
