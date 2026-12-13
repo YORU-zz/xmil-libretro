@@ -1,5 +1,4 @@
 {
-   global: retro_*;
+   global: retro_*; xmil_*;
    local: *;
 };
-

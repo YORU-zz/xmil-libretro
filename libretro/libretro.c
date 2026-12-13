@@ -31,6 +31,7 @@
 #include "joymng.h"
 #include "sdlkbd.h"
 #include "fddfile.h"
+#include "vram.h"
 #include "z80core.h"
 
 #ifdef _WIN32
@@ -513,6 +514,37 @@ size_t retro_get_memory_size(unsigned id)
     }
 
     return 0;
+}
+
+
+/* Text-screen export for text-only frontends (e.g. Termux).
+ * Copies the visible TRAM cells as (ank, knj, atr) triples in
+ * row-major order starting at the CRTC display top. Returns the
+ * number of cells copied, or 0 when out/max_cells is unusable.
+ * cols/rows receive the visible geometry (clamped to the TRAM
+ * size). GRAM is not exported: graphics programs keep running,
+ * their graphics are simply not shown by such frontends. */
+int xmil_get_text_screen(unsigned char *out, int max_cells,
+                         int *cols, int *rows)
+{
+    int c = crtc.s.reg[CRTCREG_HDISP];
+    int r = (int)crtc.e.yl;
+    int n, i;
+    if (c < 1) c = crtc.s.width40 ? 40 : 80;
+    if (c > 80) c = 80;
+    if (r < 1) r = 25;
+    if (r > 50) r = 50;
+    if (cols) *cols = c;
+    if (rows) *rows = r;
+    n = c * r;
+    if (!out || max_cells < n) return 0;
+    for (i = 0; i < n; i++) {
+        int addr = (int)((crtc.e.pos + i) & 0x7ff);
+        out[i * 3 + 0] = tram[addr].ank;
+        out[i * 3 + 1] = tram[addr].knj;
+        out[i * 3 + 2] = tram[addr].atr;
+    }
+    return n;
 }
 
 bool set_eject_state(bool ejected) {
