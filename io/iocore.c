@@ -241,8 +241,8 @@ static const INITFN initfn[] = {
 			cgrom_reset,	cmt_reset,		crtc_reset,
 			ctc_reset,		dmac_reset,		fdc_reset,
 			memio_reset,	pcg_reset,		ppi_reset,
-			sio_reset,		sndboard_reset,	subcpu_reset,
-			usart_reset,	vramio_reset};
+			sasi_reset,		sio_reset,		sndboard_reset,
+			subcpu_reset,	usart_reset,	vramio_reset};
 
 
 /* ---- */
@@ -284,6 +284,14 @@ void iocore_reset(void) {
 	   project; implementation in usart.c. */
 	iocore.f.inpfn[0x0c] = usart_i;
 	iocore.f.outfn[0x0c] = usart_o;
+	/* SASI hard-disk interface at ports 0x0e00-0x0e02:
+	   the X1turbo SASI-IF (ep.128), installed for every
+	   ROM type like the EMM and the RS-232C board. It
+	   shares page 0x0e with the kanji CGROM (0x0e80),
+	   which sasi.c delegates to. HDD driver layer,
+	   TapeOS project; implementation in sasi.c. */
+	iocore.f.inpfn[0x0e] = sasi_i;
+	iocore.f.outfn[0x0e] = sasi_o;
 #if defined(SUPPORT_TURBOZ)
 	if (pccore.ROM_TYPE >= 3) {
 		iocore.f.inpfn[0x10] = palette_i;

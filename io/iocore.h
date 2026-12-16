@@ -53,6 +53,7 @@ typedef struct {
 #include	"memio.h"
 #include	"pcg.h"
 #include	"ppi.h"
+#include	"sasi.h"
 #include	"sio.h"
 #include	"sndboard.h"
 #include	"subcpu.h"
