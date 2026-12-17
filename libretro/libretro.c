@@ -136,6 +136,7 @@ void retro_set_environment(retro_environment_t cb)
       {	"X1_TAPESND", "Tape Sound; ON|OFF" },
       {	"X1_SCANLINES", "Scanlines in low-res; OFF|ON" },
       { "X1_KEY_MODE", "Key mode; Keyboard|JoyKey-1|JoyKey-2|Mouse-Key" },
+      { "X1_STICKY_MODIFIER", "Sticky modifier (tap Shift/Ctrl/GRPH, then key); ON|OFF" },
       { "X1_FMBOARD", "FM Board; ON|OFF"
 #if defined(SUPPORT_OPMx2)
 	"|DOUBLE"
@@ -264,6 +265,8 @@ static void update_variables(void)
      xmilcfg.KEY_MODE = keymode;
      keystat_resetjoykey();
    }
+
+   sdlkbd_set_sticky(!get_booleanvar("X1_STICKY_MODIFIER", "OFF"));
 
    int fmboard = 1;
 
@@ -477,6 +480,7 @@ bool retro_load_game_special(unsigned game_type, const struct retro_game_info *i
 
 void retro_unload_game(void)
 {
+     sdlkbd_sticky_release();
      pauseg=0;
 }
 
@@ -666,6 +670,7 @@ void retro_init(void)
 	environ_cb(RETRO_ENVIRONMENT_SET_DISK_CONTROL_INTERFACE, &disk_controller);
   	update_variables();
 
+    sdlkbd_sticky_reset();
     memset(Core_Key_Sate,0,512);
     memset(Core_old_Key_Sate ,0, sizeof(Core_old_Key_Sate));
 }
@@ -682,6 +687,7 @@ void retro_deinit(void)
 
 void retro_reset(void)
 {
+   sdlkbd_sticky_release();
 }
 
 static int firstcall=1;
